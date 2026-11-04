@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import struct
 import sys
 import zlib
@@ -90,6 +91,7 @@ def check_image(path):
     files = cpio_entries(gzip.decompress(ramdisk))
     required_files = [
         'system/bin/recovery', 'system/bin/prepdecrypt.sh',
+        'system/bin/adapt-recovery-header.sh',
         'system/bin/hwservicemanager', 'system/bin/crash_dump64',
         'system/etc/vintf/manifest.xml',
         'system/etc/task_profiles.json',
@@ -137,6 +139,15 @@ def check_image(path):
         'Missing temporary metadata mount'
     assert b'setprop prepdecrypt.setpatch true' in files['init.recovery.qcom.rc'], \
         'Decryption must read the installed ROM version and patch levels'
+    assert b'setprop keymaster_ver ""' in files['init.recovery.qcom.rc'], \
+        'Keymaster must wait for recovery header adaptation'
+    adapter = files['system/bin/adapt-recovery-header.sh']
+    for release, expected in [('16', b'\xaa\x01\x00\x20'),
+                              ('17', b'\xaa\x01\x00\x22')]:
+        encoded = subprocess.run(
+            ['bash', '-s', '--', '--encode', release, '2026-10-01'],
+            input=adapter, stdout=subprocess.PIPE, check=True).stdout
+        assert encoded == expected, f'Wrong Android {release} recovery header encoding'
     flags = files['system/etc/twrp.flags'].decode()
     assert '/metadata ' not in flags and 'logdump' not in flags, \
         'Unexpected physical metadata override'
