@@ -14,8 +14,8 @@ PRODUCT_SOONG_NAMESPACES += $(DEVICE_PATH)
 
 PRODUCT_PACKAGES += qcom_decrypt qcom_decrypt_fbe
 
-# Keymaster OS version matches the Android 16 ROM.
-PLATFORM_VERSION := 16.0.0
+# The bootloader passes this header version to Keymaster before prepdecrypt.
+PLATFORM_VERSION := 17.0.0
 PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
 PLATFORM_SECURITY_PATCH := 2026-10-01
 VENDOR_SECURITY_PATCH := 2020-12-05

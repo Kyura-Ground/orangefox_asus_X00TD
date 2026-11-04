@@ -68,6 +68,9 @@ def check_image(path):
     assert 0 < len(image) <= 67108864, 'Recovery exceeds the 64 MiB partition'
     assert image[:8] == b'ANDROID!', 'Wrong boot image magic'
     assert struct.unpack_from('<I', image, 40)[0] == 0, 'Boot header must be v0'
+    os_version = struct.unpack_from('<I', image, 44)[0] >> 11
+    assert os_version == (17 << 14), \
+        'Recovery header must advertise Android 17.0.0 for Keymaster'
     page = struct.unpack_from('<I', image, 36)[0]
     assert page == 4096, 'Wrong boot image page size'
     kernel_size = struct.unpack_from('<I', image, 8)[0]
@@ -132,6 +135,8 @@ def check_image(path):
         'This ROM uses temporary metadata, not a block device'
     assert b'mount tmpfs tmpfs /metadata size=10m' in files['init.recovery.qcom.rc'], \
         'Missing temporary metadata mount'
+    assert b'setprop prepdecrypt.setpatch true' in files['init.recovery.qcom.rc'], \
+        'Decryption must read the installed ROM version and patch levels'
     flags = files['system/etc/twrp.flags'].decode()
     assert '/metadata ' not in flags and 'logdump' not in flags, \
         'Unexpected physical metadata override'
@@ -142,7 +147,7 @@ def check_image(path):
     assert b'/sys/class/leds/lcd-backlight/brightness 128' in files['init.recovery.usb.rc'], \
         'Wrong kernel 4.4 backlight path'
     return {'image': str(path), 'bytes': len(image), 'kernel': kernel_info,
-            'header_version': 0, 'physical_partitions': ['system', 'vendor'],
+            'header_version': 0, 'os_version': '17.0.0', 'physical_partitions': ['system', 'vendor'],
             'FBE_policy': 'v1 (Qualcomm ICE)',
             'framework_hidl_managers': 2, 'task_profiles': len(profiles['Profiles']),
             'metadata': 'tmpfs', 'native_crash_helper': True,
